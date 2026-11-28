@@ -76,8 +76,58 @@ curl -X POST http://localhost:3000/solve-mcqs-base64 \
 
 ## 4. Deployment
 
-- **Render:** see [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) and `render.yaml`. Set the same environment variables in the Render dashboard.
-- **Vercel:** `vercel.json` and `vercel-server.js` are provided. Set the environment variables in the Vercel project settings.
+Deploying is a two-step flow: push the code to GitHub, then connect the repo to a host (Vercel or Render).
+
+### Step 1: Push the code to GitHub
+
+1. Make sure `.env` is **not** committed (it is listed in `.gitignore`). Check with `git status`; it should not appear.
+2. Create an empty repository on https://github.com/new (no README).
+3. Push your code:
+   ```bash
+   git init                      # skip if already a git repo
+   git add .
+   git commit -m "Initial commit"
+   git branch -M main
+   git remote add origin https://github.com/<your-username>/<your-repo>.git
+   git push -u origin main
+   ```
+4. Later updates: `git add . && git commit -m "message" && git push`. Vercel and Render redeploy automatically on every push to `main`.
+
+### Step 2a: Deploy on Vercel
+
+The repo already has `vercel.json`, which routes all requests to `vercel-server.js`.
+
+1. Sign in at https://vercel.com with your GitHub account.
+2. Click **Add New... > Project** and import your GitHub repo.
+3. Leave the framework preset as **Other**. No build command or output directory is needed.
+4. Open **Environment Variables** and add your values (copy them from your local `.env`):
+   - Required: `GROQ_API_KEY`, `GEMINI_API_KEY`
+   - Optional: `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`, `REDIS_PASSWORD`, `REDIS_TLS`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `EMAIL_USER`, `EMAIL_PASS`
+5. Click **Deploy**. When it finishes you get a URL like `https://your-project.vercel.app`.
+6. Test it by opening the URL, or with the curl example above using the Vercel URL.
+7. Point the Chrome extension at the new URL (update the server URL in `background.js`) and reload the extension.
+
+Notes:
+- Vercel functions are serverless: files saved to disk are temporary and there is a request time limit, so slow image processing can time out on the free plan.
+- Use Redis if you need premium tokens to persist, because in-memory data is lost between invocations.
+- After changing environment variables, redeploy (**Deployments > ... > Redeploy**) so they take effect.
+
+### Step 2b: Deploy on Render (alternative)
+
+1. Sign in at https://render.com and click **New > Web Service**, then connect your GitHub repo.
+2. Render reads `render.yaml`. If you set it up manually, use:
+   - Build command: `npm install --legacy-peer-deps`
+   - Start command: `npm start`
+   - Node version: 18
+3. Add the same environment variables in the **Environment** tab, plus `RENDER_UPLOAD_DIR=/tmp/uploads`.
+4. Click **Create Web Service**. You get a URL like `https://your-service.onrender.com`.
+5. See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for more details. Free Render services sleep when idle, so the first request after a pause is slow.
+
+### Step 3: Verify the deployment
+
+- Open the deployed URL; the landing page should load.
+- Send a test request to `/solve-mcqs-base64` and check you get an answer.
+- If it fails, check the logs (Vercel: **Deployments > Logs**; Render: **Logs** tab) for missing environment variables or API quota errors.
 
 ## Troubleshooting
 
